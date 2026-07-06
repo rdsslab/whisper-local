@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  whisper-local:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: whisper-local-service
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - ./models:/app/models
+      - ./tmp:/app/tmp
+    env_file:
+      - .env
+    restart: unless-stopped

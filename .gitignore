@@ -1,0 +1,29 @@
+# Compiled binaries and object files
+*.o
+*.a
+*.so
+*.exe
+whisper-service
+
+# Environment config
+.env
+
+# Models directory
+models/
+!models/.gitkeep
+
+# Temporary audio files and transcriptions
+tmp/
+*.wav
+*.mp3
+*.ogg
+*.m4a
+*.webm
+*.flac
+*.aac
+
+# IDEs and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
