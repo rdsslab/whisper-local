@@ -271,6 +271,32 @@ Enables real-time, interactive transcription for streaming clients or bots.
 
 ---
 
+## 🔄 Automated Docker Hub Publishing (CI/CD)
+
+The repository includes a GitHub Actions workflow (`.github/workflows/docker-publish.yml`) that builds and publishes the image automatically:
+
+| Event | Published tags |
+| :--- | :--- |
+| Push to `main` | `edwinspire/whisper-local:latest` |
+| Push tag `vX.Y.Z` (e.g. `v1.1.0`) | `X.Y.Z`, `X.Y`, `X`, `latest` |
+| Pull request to `main` | Build check only (no push) |
+
+Required repository secrets: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (Docker Hub Personal Access Token).
+
+**To release a new version:**
+1. Bump the version in `internal/version/version.go`, `Dockerfile` (`ARG VERSION`), `Makefile` (`VERSION`) and update `README.md` / `docs/whisper_service_spec.md`.
+2. Commit and push to `main`, then tag and push the tag:
+   ```bash
+   git add -A
+   git commit -m "Release v1.2.0: <description>"
+   git push origin main
+   git tag v1.2.0
+   git push origin v1.2.0
+   ```
+3. GitHub Actions builds and pushes the image to Docker Hub automatically (check the **Actions** tab).
+
+---
+
 ## 📝 Changelog
 
 ### v1.1.0
