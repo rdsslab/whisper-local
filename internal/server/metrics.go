@@ -16,6 +16,7 @@ import (
 	"github.com/rdsslab/whisper-local/internal/config"
 	"github.com/rdsslab/whisper-local/internal/model"
 	"github.com/rdsslab/whisper-local/internal/queue"
+	"github.com/rdsslab/whisper-local/internal/version"
 )
 
 // StartTime tracks the time when the server router was initialized
@@ -172,6 +173,7 @@ func handleMetrics(w http.ResponseWriter, r *http.Request) {
 	sysCPU := getSystemCPU()
 
 	metrics := map[string]any{
+		"version":        version.Version,
 		"uptime_seconds": int64(uptime),
 		"system": map[string]any{
 			"cpu_usage_pct":   sysCPU,

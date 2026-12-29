@@ -15,6 +15,7 @@ import (
 	"github.com/rdsslab/whisper-local/internal/config"
 	"github.com/rdsslab/whisper-local/internal/logger"
 	"github.com/rdsslab/whisper-local/internal/queue"
+	"github.com/rdsslab/whisper-local/pkg/whisper"
 )
 
 // handleOpenAITranscribe handles POST /v1/audio/transcriptions (OpenAI compatibility)
@@ -126,7 +127,7 @@ func handleOpenAIAudioTask(w http.ResponseWriter, r *http.Request, forceTranslat
 	// Check cache database
 	if item, found := cache.GlobalCache.Get(cacheKey); found {
 		logger.Log.Info("SHA256 cache HIT (OpenAI compatible)", "hash", hash, "key", cacheKey)
-		respondOpenAI(w, item.Text, item.Language, item.Duration, responseFormat, true)
+		respondOpenAI(w, item.Text, item.Language, item.Duration, responseFormat, true, item.Segments)
 		atomic.AddInt64(&TotalResponseTimeMs, time.Since(startTime).Milliseconds())
 		return
 	}
@@ -200,13 +201,13 @@ func handleOpenAIAudioTask(w http.ResponseWriter, r *http.Request, forceTranslat
 	}
 
 	// Cache successful result
-	cache.GlobalCache.Set(cacheKey, result.Text, result.Language, duration, config.C.WhisperModel)
+	cache.GlobalCache.Set(cacheKey, result.Text, result.Language, duration, config.C.WhisperModel, result.Segments)
 
-	respondOpenAI(w, result.Text, result.Language, duration, responseFormat, false)
+	respondOpenAI(w, result.Text, result.Language, duration, responseFormat, false, result.Segments)
 	atomic.AddInt64(&TotalResponseTimeMs, time.Since(startTime).Milliseconds())
 }
 
-func respondOpenAI(w http.ResponseWriter, text, language string, duration float64, format string, cached bool) {
+func respondOpenAI(w http.ResponseWriter, text, language string, duration float64, format string, cached bool, segments []whisper.Segment) {
 	switch format {
 	case "text":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -223,6 +224,7 @@ func respondOpenAI(w http.ResponseWriter, text, language string, duration float6
 			"text":       text,
 			"model_used": config.C.WhisperModel,
 			"cached":     cached,
+			"segments":   segmentsToJSON(segments),
 		})
 		_, _ = w.Write(respBytes)
 

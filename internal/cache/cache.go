@@ -3,6 +3,8 @@ package cache
 import (
 	"sync"
 	"time"
+
+	"github.com/rdsslab/whisper-local/pkg/whisper"
 )
 
 // CacheItem represents a stored transcription record
@@ -11,6 +13,7 @@ type CacheItem struct {
 	Language  string
 	Duration  float64
 	Model     string
+	Segments  []whisper.Segment
 	CreatedAt time.Time
 }
 
@@ -59,7 +62,7 @@ func (c *Cache) Get(hash string) (CacheItem, bool) {
 }
 
 // Set stores a new entry into the cache
-func (c *Cache) Set(hash, text, language string, duration float64, model string) {
+func (c *Cache) Set(hash, text, language string, duration float64, model string, segments []whisper.Segment) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -68,6 +71,7 @@ func (c *Cache) Set(hash, text, language string, duration float64, model string)
 		Language:  language,
 		Duration:  duration,
 		Model:     model,
+		Segments:  segments,
 		CreatedAt: time.Now(),
 	}
 }

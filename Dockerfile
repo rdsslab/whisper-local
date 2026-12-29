@@ -1,4 +1,5 @@
 # --- Stage 1: Build whisper.cpp static lib and Go binary ---
+ARG VERSION=1.1.0
 FROM golang:1.22-bookworm AS builder
 
 # Install C/C++ compilation tools
@@ -32,11 +33,19 @@ COPY . .
 RUN go mod tidy
 
 # Compile Go application, linking statically to C++ stdlib and built static whisper library
+ARG VERSION=1.1.0
 ENV CGO_ENABLED=1
-RUN go build -ldflags "-extldflags '-static'" -o whisper-service main.go
+RUN go build -ldflags "-extldflags '-static' -X github.com/rdsslab/whisper-local/internal/version.Version=${VERSION}" -o whisper-service main.go
 
 # --- Stage 2: Minimal Runtime Image ---
 FROM debian:bookworm-slim
+
+ARG VERSION=1.1.0
+LABEL org.opencontainers.image.title="whisper-local" \
+      org.opencontainers.image.description="Local Whisper transcription service (Go + whisper.cpp)" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="https://github.com/rdsslab/whisper-local"
+ENV APP_VERSION=${VERSION}
 
 # Install ffmpeg, ffprobe, and CA certificates
 RUN apt-get update && apt-get install -y \

@@ -17,6 +17,7 @@ import (
 	"github.com/rdsslab/whisper-local/internal/config"
 	"github.com/rdsslab/whisper-local/internal/logger"
 	"github.com/rdsslab/whisper-local/internal/queue"
+	"github.com/rdsslab/whisper-local/internal/version"
 	"github.com/rdsslab/whisper-local/pkg/whisper"
 )
 
@@ -38,7 +39,11 @@ func generateUUID() string {
 func handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`{"status":"UP"}`))
+	respBytes, _ := json.Marshal(map[string]any{
+		"status":  "UP",
+		"version": version.Version,
+	})
+	_, _ = w.Write(respBytes)
 }
 
 func handleLanguages(w http.ResponseWriter, r *http.Request) {
@@ -235,7 +240,7 @@ func handleTranscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Cache successful result
-	cache.GlobalCache.Set(cacheKey, result.Text, result.Language, duration, config.C.WhisperModel)
+	cache.GlobalCache.Set(cacheKey, result.Text, result.Language, duration, config.C.WhisperModel, result.Segments)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -243,10 +248,23 @@ func handleTranscribe(w http.ResponseWriter, r *http.Request) {
 		"text":       result.Text,
 		"language":   result.Language,
 		"duration":   duration,
+		"segments":   segmentsToJSON(result.Segments),
 		"model_used": config.C.WhisperModel,
 		"cached":     false,
 	})
 	_, _ = w.Write(respBytes)
 
 	atomic.AddInt64(&TotalResponseTimeMs, time.Since(startTime).Milliseconds())
+}
+
+func segmentsToJSON(segments []whisper.Segment) []map[string]any {
+	result := make([]map[string]any, len(segments))
+	for i, seg := range segments {
+		result[i] = map[string]any{
+			"start": float64(seg.Start) / 1000.0, // Convert ms to seconds
+			"end":   float64(seg.End) / 1000.0,   // Convert ms to seconds
+			"text":  seg.Text,
+		}
+	}
+	return result
 }

@@ -1,5 +1,7 @@
 # Local Whisper Transcription Service (Go)
 
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
+
 A high-performance, lightweight, and resource-efficient local audio transcription service built in Go, utilizing the official [whisper.cpp](https://github.com/ggerganov/whisper.cpp) C++ inference engine.
 
 Designed and optimized to run on low-resource machines (maximum **2 CPUs** and **4GB RAM**), ideal for self-hosted setups, automations, and messaging bots (like Telegram bots).
@@ -10,7 +12,7 @@ Designed and optimized to run on low-resource machines (maximum **2 CPUs** and *
 
 If you don't want to compile the code from scratch, you can use the pre-built image published by user **edwinspire** on Docker Hub:
 
-👉 **[edwinspire/whisper-local:latest](https://hub.docker.com/r/edwinspire/whisper-local)**
+👉 **[edwinspire/whisper-local:1.1.0](https://hub.docker.com/r/edwinspire/whisper-local/tags)** (also available as `edwinspire/whisper-local:latest`)
 
 ### How to Run the Service Using the Published Image
 
@@ -35,7 +37,7 @@ docker run -d \
   -e WHISPER_MODEL=base \
   -e WORKERS=1 \
   -e WHISPER_THREADS=2 \
-  edwinspire/whisper-local:latest
+  edwinspire/whisper-local:1.1.0
 ```
 
 #### Option B: Using Docker Compose
@@ -46,7 +48,7 @@ version: '3.8'
 
 services:
   whisper-local:
-    image: edwinspire/whisper-local:latest
+    image: edwinspire/whisper-local:1.1.0
     container_name: whisper-local-service
     ports:
       - "8080:8080"
@@ -153,7 +155,7 @@ Transcribes an uploaded audio file into its source language.
     *   `file`: The binary audio file data (mp3, wav, ogg, m4a, etc.).
     *   `model`: The model identifier (e.g., `base`).
     *   `language` (Optional): Forces transcription to a specific ISO-639-1 language code (e.g., `es` or `en`). Auto-detected if omitted.
-    *   `response_format` (Optional): `"json"` (default) or `"verbose_json"` (includes detailed metadata).
+    *   `response_format` (Optional): `"json"` (default) or `"verbose_json"` (includes segments with timestamps).
 
 **Example cURL Request (Spanish Transcription):**
 ```bash
@@ -164,10 +166,27 @@ curl -X POST http://localhost:8080/v1/audio/transcriptions \
   -F "language=es"
 ```
 
-**JSON Response Output:**
+**JSON Response Output (default `json` format):**
 ```json
 {
   "text": "El microfon online es completamente gratuito y no tiene pagos ocultos en absoluto, no hay que pagar por activar licencias o por funciones adicionales."
+}
+```
+
+**JSON Response Output (`verbose_json` format with timestamps):**
+```json
+{
+  "task": "transcribe",
+  "language": "es",
+  "duration": 42.15,
+  "text": "El microfon online es completamente gratuito y no tiene pagos ocultos en absoluto, no hay que pagar por activar licencias o por funciones adicionales.",
+  "model_used": "base",
+  "cached": false,
+  "segments": [
+    {"start": 0.0, "end": 3.5, "text": "El microfon online es completamente gratuito..."},
+    {"start": 3.5, "end": 7.2, "text": "...y no tiene pagos ocultos en absoluto..."},
+    ...
+  ]
 }
 ```
 
@@ -225,10 +244,43 @@ curl http://localhost:8080/v1/audio/languages
 Enables real-time, interactive transcription for streaming clients or bots.
 
 *   **URL**: `ws://localhost:8080/ws/transcribe?api_key=your-api-key`
-*   **Flow**: Connect to the channel and send the audio file bytes in a single **binary frame**. The server streams progress updates (`queued` with position, `processing`, and finally `completed` with the full transcription JSON).
+*   **Flow**: Connect to the channel and send the audio file bytes in a single **binary frame**. The server streams progress updates (`queued` with position, `processing`, and finally `completed` with the full transcription JSON including segments with timestamps).
+*   **Final response includes segments**:
+    ```json
+    {
+      "status": "completed",
+      "data": {
+        "text": "Texto transcrito...",
+        "language": "es",
+        "duration": 42.15,
+        "segments": [
+          {"start": 0.0, "end": 3.5, "text": "..."},
+          ...
+        ],
+        "model_used": "base",
+        "cached": false
+      }
+    }
+    ```
 
 ---
 
 ### 5. Health & Monitoring
-*   **Healthcheck**: `GET /health` -> Returns `{"status": "UP"}`. No auth required.
-*   **System Metrics**: `GET /metrics` -> Returns a detailed JSON object with container CPU/RAM utilization, queue statistics, cache hits/misses, and request counters.
+*   **Healthcheck**: `GET /health` -> Returns `{"status": "UP", "version": "1.1.0"}`. No auth required.
+*   **System Metrics**: `GET /metrics` -> Returns a detailed JSON object including `version`, container CPU/RAM utilization, queue statistics, cache hits/misses, and request counters.
+
+---
+
+## 📝 Changelog
+
+### v1.1.0
+*   **Timestamps in API responses**: `segments` (`start`, `end` in seconds, `text`) are now returned by:
+    *   `POST /v1/audio/transcriptions` and `POST /v1/audio/translations` when `response_format=verbose_json`
+    *   `POST /transcribe` (legacy endpoint)
+    *   `/ws/transcribe` WebSocket final `completed` message
+*   Segments are preserved in the SHA256 transcript cache.
+*   Service version is exposed in startup logs, `GET /health` (`version`), `GET /metrics` (`version`), and Docker image label `org.opencontainers.image.version`.
+*   Published Docker Hub tags: `edwinspire/whisper-local:1.1.0` and `latest`.
+
+### v1.0.0
+*   Initial release: OpenAI-compatible audio transcription/translation endpoints, languages listing, WebSocket transcription, SHA256 cache, worker queue, and Docker Hub image (`latest`).

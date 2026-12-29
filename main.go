@@ -15,6 +15,7 @@ import (
 	"github.com/rdsslab/whisper-local/internal/model"
 	"github.com/rdsslab/whisper-local/internal/queue"
 	"github.com/rdsslab/whisper-local/internal/server"
+	"github.com/rdsslab/whisper-local/internal/version"
 )
 
 // WriteCounter tracks download chunks and logs progress
@@ -101,7 +102,7 @@ func main() {
 	config.LoadConfig()
 	logger.Init(config.C.LogLevel)
 
-	logger.Log.Info("Initializing local Whisper Service", "version", "1.0.0")
+	logger.Log.Info("Initializing local Whisper Service", "version", version.Version)
 
 	// 2. Ensure models path and model file exist
 	if err := os.MkdirAll(config.C.ModelsDir, 0755); err != nil {

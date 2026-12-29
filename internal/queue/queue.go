@@ -10,12 +10,14 @@ import (
 
 	"github.com/rdsslab/whisper-local/internal/logger"
 	"github.com/rdsslab/whisper-local/internal/model"
+	"github.com/rdsslab/whisper-local/pkg/whisper"
 )
 
 // TaskResult contains the final output or error from transcription
 type TaskResult struct {
 	Text     string
 	Language string
+	Segments []whisper.Segment
 	Duration time.Duration
 	Error    error
 }
@@ -131,6 +133,7 @@ func (q *Queue) processTask(task Task) TaskResult {
 	return TaskResult{
 		Text:     res.Text,
 		Language: res.Language,
+		Segments: res.Segments,
 	}
 }
 

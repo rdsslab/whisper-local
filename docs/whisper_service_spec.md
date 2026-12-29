@@ -1,5 +1,7 @@
 # Especificación Técnica: Servicio de Transcripción Whisper Local (Go)
 
+> Versión actual: **1.1.0**
+
 Este documento proporciona una especificación técnica detallada (especificación de requerimientos de software) para construir un servicio de transcripción de audio local de alto rendimiento, ligero y eficiente en recursos utilizando **Go** y el motor de inferencia **whisper.cpp** oficial.
 
 ---
@@ -137,7 +139,7 @@ Si falta o no es válida, retorna `401 Unauthorized` con el cuerpo JSON:
     *   `file`: Datos binarios del archivo de audio.
     *   `model`: Nombre del modelo a utilizar.
     *   `language` (Opcional): Código de idioma ISO-639-1 (ej. `"es"`).
-    *   `response_format` (Opcional): `"json"` (por defecto) o `"verbose_json"`.
+    *   `response_format` (Opcional): `"json"` (por defecto) o `"verbose_json"` (incluye segmentos con timestamps).
 *   **Flujo de Validación**:
     1. Comprueba el tamaño de subida del archivo. Si excede `MAX_UPLOAD_MB`, retorna `413 Payload Too Large`.
     2. Calcula el hash SHA256 del archivo.
@@ -146,10 +148,26 @@ Si falta o no es válida, retorna `401 Unauthorized` con el cuerpo JSON:
     5. Convierte el archivo a PCM 16kHz WAV en `./tmp/transcriptions/`.
     6. Encola la tarea. Si la cola está llena, retorna `429 Too Many Requests`.
     7. Procesa la inferencia, guarda en caché y retorna.
-*   **Respuesta Estándar (200 OK)**:
+*   **Respuesta Estándar (200 OK)** con `response_format=json`:
     ```json
     {
       "text": "Texto transcrito aquí..."
+    }
+    ```
+*   **Respuesta con timestamps (200 OK)** con `response_format=verbose_json`:
+    ```json
+    {
+      "task": "transcribe",
+      "language": "es",
+      "duration": 42.15,
+      "text": "Texto transcrito aquí...",
+      "model_used": "base",
+      "cached": false,
+      "segments": [
+        {"start": 0.0, "end": 3.5, "text": "Texto transcrito..."},
+        {"start": 3.5, "end": 7.2, "text": "...aquí..."},
+        ...
+      ]
     }
     ```
 
@@ -158,7 +176,7 @@ Si falta o no es válida, retorna `401 Unauthorized` con el cuerpo JSON:
 *   **Parámetros**:
     *   `file`: Datos binarios del archivo de audio.
     *   `model`: Nombre del modelo.
-    *   `response_format` (Opcional): `"json"` o `"verbose_json"`.
+    *   `response_format` (Opcional): `"json"` o `"verbose_json"` (incluye segmentos con timestamps).
 *   **Comportamiento**: Transcribe y traduce automáticamente cualquier audio a texto en **Inglés**.
 
 #### 4. Listado de Idiomas (`GET /v1/audio/languages` o `/languages`)
@@ -174,7 +192,7 @@ Si falta o no es válida, retorna `401 Unauthorized` con el cuerpo JSON:
 #### 5. Chequeo de Salud (`GET /health`)
 *   **Respuesta (200 OK)**:
     ```json
-    { "status": "UP" }
+    { "status": "UP", "version": "1.1.0" }
     ```
 
 #### 6. Dashboard de Métricas (`GET /metrics`)
@@ -208,6 +226,10 @@ Proporciona notificaciones en tiempo real sobre el estado de la cola y el progre
            "text": "Texto transcrito...",
            "language": "es",
            "duration": 42.15,
+           "segments": [
+             {"start": 0.0, "end": 3.5, "text": "..."},
+             ...
+           ],
            "model_used": "base",
            "cached": false
          }
@@ -268,3 +290,12 @@ Se implementan bindings estáticos con CGO:
 
 El contenedor Docker descarga `whisper.cpp` en su etapa de construcción, desactiva OpenMP para simplificar y aligerar la vinculación estática, compila el binario autónomo de Go y crea una imagen final Debian Slim que incluye únicamente el binario compilado, FFmpeg y certificados CA.
 Las carpetas de `/app/models` y `/app/tmp` se montan como volúmenes para el rendimiento del disco.
+
+---
+
+## 8. Historial de Versiones
+
+| Versión | Cambios |
+| :--- | :--- |
+| **1.1.0** | Exposición de timestamps (`segments` con `start`/`end` en segundos y `text`) en `verbose_json`, endpoint legacy `/transcribe` y WebSocket `/ws/transcribe`; conservación de segmentos en caché SHA256; versión del servicio en logs, `/health`, `/metrics` y etiqueta OCI de la imagen Docker. |
+| **1.0.0** | Versión inicial: API compatible con OpenAI, listado de idiomas, WebSocket, caché SHA256, cola de trabajadores e imagen Docker Hub. |

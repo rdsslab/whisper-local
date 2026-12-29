@@ -117,6 +117,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 				"text":       item.Text,
 				"language":   item.Language,
 				"duration":   item.Duration,
+				"segments":   segmentsToJSON(item.Segments),
 				"model_used": item.Model,
 				"cached":     true,
 			},
@@ -202,7 +203,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 			}
 
 			// Cache successful result
-			cache.GlobalCache.Set(cacheKey, result.Text, result.Language, duration, config.C.WhisperModel)
+			cache.GlobalCache.Set(cacheKey, result.Text, result.Language, duration, config.C.WhisperModel, result.Segments)
 
 			// Send final result
 			_ = conn.WriteJSON(map[string]any{
@@ -211,6 +212,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 					"text":       result.Text,
 					"language":   result.Language,
 					"duration":   duration,
+					"segments":   segmentsToJSON(result.Segments),
 					"model_used": config.C.WhisperModel,
 					"cached":     false,
 				},

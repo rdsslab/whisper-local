@@ -1,10 +1,17 @@
-.PHONY: build run stop clean test
+.PHONY: build push run stop clean test
 
 IMAGE_NAME=whisper-local-service
+DOCKER_REPO=edwinspire/whisper-local
+VERSION=1.1.0
 PORT=8080
 
 build:
-	docker build -t $(IMAGE_NAME) .
+	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE_NAME):$(VERSION) .
+
+push:
+	docker build --build-arg VERSION=$(VERSION) -t $(DOCKER_REPO):$(VERSION) -t $(DOCKER_REPO):latest .
+	docker push $(DOCKER_REPO):$(VERSION)
+	docker push $(DOCKER_REPO):latest
 
 run:
 	docker run -d \
